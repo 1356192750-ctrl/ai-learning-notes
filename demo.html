@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文案改写提示词生成器 — AI 学习笔记</title>
+<meta name="description" content="贴一段文案，选语气和用途，生成一段可以直接发给 AI 的改写提示词。纯浏览器运行，不上传任何内容。">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="site-title" href="index.html">AI <span>学习笔记</span></a>
+    <nav>
+      <a href="index.html">首页</a>
+      <a href="notes.html">笔记</a>
+      <a href="demo.html" class="active">小工具</a>
+      <a href="about.html">关于</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <h1>文案改写提示词生成器</h1>
+  <p class="lede">贴一段自己的文案，选一下语气和用途，点“生成提示词”，就能得到一段可以直接复制、发给 AI 的提示词。下面还会给一版本地精简的结果，帮你先看一眼哪些句子可以删。</p>
+  <p class="meta">纯浏览器运行，你贴的内容只留在自己的浏览器里，不会上传到任何服务器。</p>
+
+  <label for="source">你的原文</label>
+  <textarea id="source" placeholder="例如：今天给大家分享一个我最近在用的方法，就是用AI来改文案，其实这个方法真的挺简单的，就是先告诉AI读者是谁，然后再让它改……"></textarea>
+
+  <label for="tone">语气</label>
+  <select id="tone">
+    <option value="朋友聊天">朋友聊天：像朋友一样说话，大白话</option>
+    <option value="简洁干货">简洁干货：短句为主，直接说办法</option>
+    <option value="温柔鼓励">温柔鼓励：语气软一点，多给人信心</option>
+  </select>
+
+  <label for="use">用途</label>
+  <select id="use">
+    <option value="发朋友圈">发朋友圈</option>
+    <option value="做短视频口播">做短视频口播</option>
+    <option value="写公众号开头">写公众号开头</option>
+    <option value="写抖音视频简介">写抖音视频简介</option>
+  </select>
+
+  <label for="length">长度</label>
+  <select id="length">
+    <option value="80字以内">80字以内</option>
+    <option value="150字左右">150字左右</option>
+    <option value="300字左右">300字左右</option>
+  </select>
+
+  <div>
+    <button type="button" id="generateBtn">生成提示词</button>
+    <button type="button" class="secondary" id="copyBtn">复制提示词</button>
+    <button type="button" class="secondary" id="clearBtn">清空</button>
+  </div>
+
+  <div id="result" hidden>
+    <h2>给 AI 的提示词</h2>
+    <pre class="output" id="promptOutput"></pre>
+
+    <h2>本地精简版（仅供参考）</h2>
+    <p class="meta">这一步只在浏览器里做：按句号断句，去掉“其实、然后、就是、嗯”这类口头词，删掉重复的句子。你可以照着这个思路自己再改一版。</p>
+    <pre class="output" id="trimOutput"></pre>
+  </div>
+
+  <p id="hint" class="meta"></p>
+
+  <hr>
+  <h2>怎么用</h2>
+  <ol>
+    <li>把原文贴进来，选语气、用途和长度。</li>
+    <li>点“生成提示词”，复制后发给常用的 AI 工具。</li>
+    <li>AI 改完后自己读一遍，拗口的句子直接删，最后一句自己定。</li>
+  </ol>
+  <p>这个小工具的思路，和<a href="notes.html#note-1">《用 AI 改文案的 3 个小办法》</a>是一样的。</p>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <p>AI 学习笔记 · jrl0124.cc.cd</p>
+    <p>内容均为个人学习记录，仅供参考。</p>
+    <!-- 托管归属占位：Simafri VPS 开通后，在此补充 Powered by Simafri VPS 链接。现在尚未开通，不作已托管的表述。 -->
+    <p>托管信息：待更新</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var sourceEl = document.getElementById('source');
+  var toneEl = document.getElementById('tone');
+  var useEl = document.getElementById('use');
+  var lengthEl = document.getElementById('length');
+  var resultEl = document.getElementById('result');
+  var promptEl = document.getElementById('promptOutput');
+  var trimEl = document.getElementById('trimOutput');
+  var hintEl = document.getElementById('hint');
+
+  function trimLocally(text) {
+    var fillers = ['其实', '然后', '就是', '嗯', '那个', '这个', '我觉得', '说实话'];
+    var parts = text.split(/(?<=[。！？；\n])/).map(function (s) { return s.trim(); }).filter(Boolean);
+    var seen = {};
+    var kept = [];
+    parts.forEach(function (sentence) {
+      var cleaned = sentence;
+      fillers.forEach(function (w) { cleaned = cleaned.split(w).join(''); });
+      cleaned = cleaned.replace(/\s+/g, ' ').trim();
+      if (!cleaned) return;
+      if (seen[cleaned]) return;
+      seen[cleaned] = true;
+      kept.push(cleaned);
+    });
+    return kept.join('\n') || '（本地精简没有可保留的句子，请先贴一段原文。）';
+  }
+
+  document.getElementById('generateBtn').addEventListener('click', function () {
+    var text = sourceEl.value.trim();
+    if (!text) {
+      hintEl.textContent = '请先贴一段原文，再点生成。';
+      resultEl.hidden = true;
+      return;
+    }
+    hintEl.textContent = '';
+    var prompt = '请帮我改写下面这段文案。\n\n'
+      + '读者：刚开始学 AI 的普通打工人。\n'
+      + '语气：' + toneEl.value + '。\n'
+      + '用途：' + useEl.value + '。\n'
+      + '长度：' + lengthEl.value + '。\n'
+      + '要求：用大白话，不要术语和口号；句子读起来要顺，像人说话；不要编造没有的事实和数字；保留原文的意思，只改表达。\n\n'
+      + '原文：\n' + text + '\n\n'
+      + '请直接给改写后的版本，并简单说一句你改了哪里。';
+    promptEl.textContent = prompt;
+    trimEl.textContent = trimLocally(text);
+    resultEl.hidden = false;
+  });
+
+  document.getElementById('copyBtn').addEventListener('click', function () {
+    var text = promptEl.textContent;
+    if (!text) { hintEl.textContent = '请先点“生成提示词”。'; return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        hintEl.textContent = '已复制，去发给 AI 试试吧。';
+      }, function () {
+        hintEl.textContent = '复制失败，请手动选中上方提示词复制。';
+      });
+    } else {
+      hintEl.textContent = '浏览器不支持一键复制，请手动选中上方提示词复制。';
+    }
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    sourceEl.value = '';
+    resultEl.hidden = true;
+    promptEl.textContent = '';
+    trimEl.textContent = '';
+    hintEl.textContent = '';
+    sourceEl.focus();
+  });
+})();
+</script>
+</body>
+</html>
